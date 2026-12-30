@@ -1,0 +1,80 @@
+{
+ "config_sha256": "49c38d02734507c6293afc1c3f4fec704969d03c9bd1df4b1661dd924e1b857a",
+ "fingerprint": "c3d8775cd6e6fa7d53090d2e10d90d9f33781a51f35e0d31a604cd247b28f67d",
+ "inputs": {
+  "description": "Jevplay.games: play nine browser games against Jev from one launcher, each linking to its own jevplay.games subdomain.",
+  "icon_sha256": null,
+  "language": "JavaScript",
+  "license": "MIT",
+  "override_sha256": "035ee04aafa80b33583b7a6957f6f03b3dc06dc6e3a113e1385928b7d1cfeb5a",
+  "owner": "jevplay-games",
+  "repo": "jevplay.games",
+  "topics": [
+   "browser-game",
+   "javascript",
+   "jev",
+   "nodejs",
+   "typesafe"
+  ],
+  "type": "game",
+  "visibility": "public"
+ },
+ "outputs": {
+  "banner.png": {
+   "bytes": 91090,
+   "chips": [
+    {
+     "box": [
+      520,
+      255.9,
+      111.7,
+      38
+     ],
+     "kind": "key",
+     "source": "override",
+     "text": "9 games"
+    },
+    {
+     "box": [
+      643.7,
+      255.9,
+      114.5,
+      38
+     ],
+     "kind": "attr",
+     "source": "override",
+     "text": "Node 18+"
+    },
+    {
+     "box": [
+      770.3,
+      255.9,
+      63.6,
+      38
+     ],
+     "kind": "attr",
+     "source": "override",
+     "text": "MIT"
+    }
+   ],
+   "fingerprint": "c3d8775cd6e6fa7d53090d2e10d90d9f33781a51f35e0d31a604cd247b28f67d",
+   "icon_source": "family-wordmark",
+   "px": [
+    2560,
+    720
+   ],
+   "repository_id": 1397406932,
+   "scale": 2,
+   "sha256": "7772f9368c10cba8d043e16b4e75494461090cd52fd2aa5dd8e67a1dba7f9d38"
+  },
+  "card.svg": {
+   "bytes": 17074,
+   "fingerprint": "c3d8775cd6e6fa7d53090d2e10d90d9f33781a51f35e0d31a604cd247b28f67d",
+   "repository_id": 1397406932,
+   "sha256": "f72c53fb7cf1ec546564ba7bca4df2da8b649acfff6b5785b54f31e390c1b587"
+  }
+ },
+ "schema": 1,
+ "skill_version": "1.0.0",
+ "standard": "ct-std-v1"
+}
