@@ -92,6 +92,7 @@ flowchart LR
 - `public/favicon.ico` (16, 32 and 48px) is drawn from `public/brand/icon.svg` by `node art/render-favicon.cjs`. Its link comes first and says `sizes="32x32"`, so browsers that can show the SVG icon still choose that one.
 - If `/api/games` fails, the page keeps its load error with a retry button and turns search off.
 - A missing page answers 404 with a branded page for browsers and `{"error":"not_found"}` for everything else, including every unknown `/api/` path.
+- `public/site-tags.js` loads Google Tag Manager on `jevplay.games` and `www.jevplay.games`, never inside Discord. [Google Analytics](docs/GOOGLE-ANALYTICS.md) lists what is sent, and how to roll back.
 
 The hub serves its landing page, terms, privacy page, CSS, JavaScript, and assets from `public/`. Its native Node HTTP server accepts GET and HEAD requests; other methods get `405`. Static files receive security headers; HTML opened with a Discord `frame_id` is frameable by Discord origins. The API routes and health route are also GET or HEAD only.
 
@@ -124,7 +125,7 @@ The [GitHub Actions workflow](.github/workflows/deploy.yml) runs `npm test` on p
 | `server.js` | The hub: static files, `/api/games`, `/api/status`, `/api/activity/config`, `/healthz` |
 | `lib/catalog.js` | Loads and validates `games.json`, resolves each game's URL |
 | `games.json` | The nine games: slug, legacy slug, name, tagline, tags, Discord app ID, card art |
-| `public/` | Landing page, terms, privacy, the 404 page, `hub.css`, `hub.js`, `frame.js` (keeps same-site links working inside Discord) |
+| `public/` | Landing page, terms, privacy, the 404 page, `hub.css`, `hub.js`, `frame.js` (keeps same-site links working inside Discord), `site-tags.js` |
 | `public/brand/` | Shared `brand.css`, fonts and their licences, icons, card art, hosted social cards |
 | `art/` | Art pipeline (emblems, Discord art, icons); not shipped |
 | `deploy/` | Rename cutover runbook, brand.css re-sync procedure (`BRAND-RESYNC.md`), Train compose for SafeSweep and Typedoku |

@@ -386,7 +386,7 @@ test('every page versions its CSS and JS by content, inside a Discord frame too'
         assert.equal(Number(res.headers.get('content-length')), Buffer.byteLength(html), where);
         assert.match(res.headers.get('cache-control'), /^no-(cache|store)$/, `${where}: the page itself is never reused unchecked`);
         const refs = [...html.matchAll(/="(\/[^"]+\.(?:css|js)[^"]*)"/g)].map((m) => m[1]);
-        for (const file of ['/brand/brand.css', '/hub.css', '/frame.js']) assert.ok(refs.some((r) => r.startsWith(`${file}?v=`)), `${where}: ${file}`);
+        for (const file of ['/site-tags.js', '/brand/brand.css', '/hub.css', '/frame.js']) assert.ok(refs.some((r) => r.startsWith(`${file}?v=`)), `${where}: ${file}`);
         for (const ref of refs) {
           assert.match(ref, /\?v=[0-9a-f]{12}$/, `${where}: ${ref} has no version`);
           const asset = await fetch(base + ref);
@@ -397,7 +397,7 @@ test('every page versions its CSS and JS by content, inside a Discord frame too'
         }
       }
     }
-    assert.deepEqual([...seen].sort(), ['/brand/brand.css', '/frame.js', '/hub.css', '/hub.js', '/vendor/discord-embedded-app-sdk.js']);
+    assert.deepEqual([...seen].sort(), ['/brand/brand.css', '/frame.js', '/hub.css', '/hub.js', '/site-tags.js', '/vendor/discord-embedded-app-sdk.js']);
     // A plain or outdated URL still works but may not be kept without asking.
     for (const ref of ['/hub.css', '/hub.js', '/hub.css?v=000000000000', '/hub.css?v=']) {
       const res = await fetch(base + ref);
@@ -503,9 +503,10 @@ class FakeElement {
   find(className) { return this.children.flatMap((c) => [...(c.className === className ? [c] : []), ...c.find(className)]); }
 }
 
-async function openLauncher({ search = '', gamesFail = () => false, status, sdk } = {}) {
+async function openLauncher({ search = '', gamesFail = () => false, status, sdk, dataLayer } = {}) {
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   const byId = {};
+  const timers = new Map();
   for (const [tag, id] of html.matchAll(/<[a-z]+ [^>]*?id="([^"]+)"[^>]*>/g)) {
     byId[id] = new FakeElement('html');
     byId[id].hidden = /\shidden>$/.test(tag);
@@ -514,7 +515,9 @@ async function openLauncher({ search = '', gamesFail = () => false, status, sdk 
   const catalog = buildCatalog(loadGames(), {});
   const reply = (body) => ({ ok: true, json: async () => body });
   const context = {
-    URLSearchParams, location: { search },
+    URLSearchParams, location: { search }, dataLayer,
+    setTimeout: (fn) => { timers.set(timers.size + 1, fn); return timers.size; },
+    clearTimeout: (id) => { if (timers.has(id)) timers.set(id, () => {}); },
     document: {
       getElementById: (id) => byId[id],
       createElement: (tag) => new FakeElement(tag),
@@ -534,7 +537,9 @@ async function openLauncher({ search = '', gamesFail = () => false, status, sdk 
   const type = (text) => { byId.q.value = text; return byId.q.fire('input'); };
   const tag = (label) => byId.tags.children.find((b) => b.textContent === label);
   const names = () => byId.grid.children.map((c) => c.find('jv-titlebar')[0].textContent);
-  return { byId, type, tag, names, catalog };
+  // Runs what is waiting on a timer, once.
+  const settle = () => { for (const [id, fn] of timers) { timers.set(id, () => {}); fn(); } };
+  return { byId, type, tag, names, catalog, settle };
 }
 
 test('launcher: tags and search filter with a count, an obvious pressed tag and a way back', async () => {
@@ -681,4 +686,107 @@ test('launcher: the footer GitHub link opens through Discord inside an Activity 
     assert.equal((await byId.github.fire('click')).prevented, true);
     assert.deepEqual(opened.splice(0), ['https://github.com/jevplay-games']);
   }
+});
+
+const TAG_KEYS = ['game_name', 'opponent', 'difficulty', 'ranked', 'result', 'method', 'content_type', 'content_id', 'export_format', 'results_count'];
+
+function runLoader(address, referrer = '') {
+  const source = readFileSync(new URL('../public/site-tags.js', import.meta.url), 'utf8');
+  const scripts = [];
+  const window = { location: new URL(address) };
+  vm.runInNewContext(source, { window, URL, URLSearchParams, document: { referrer, createElement: () => ({}), head: { append: (s) => scripts.push(s.src) } } });
+  const layer = window.dataLayer?.map((entry) => (Object.prototype.toString.call(entry) === '[object Arguments]' ? [...entry] : entry));
+  return { scripts, layer: layer && JSON.parse(JSON.stringify(layer)) };
+}
+
+test('google tag: loads on the two live hosts only, and never inside Discord', () => {
+  for (const address of ['http://localhost:3000/', 'https://gdtest.jevplay.games/', 'https://jevplay.games.example.com/', 'https://jevplay.games/?frame_id=1&instance_id=2', 'https://www.jevplay.games/terms?frame_id=']) {
+    assert.deepEqual(runLoader(address), { scripts: [], layer: undefined }, address);
+  }
+  for (const address of ['https://jevplay.games/', 'https://www.jevplay.games/terms']) {
+    assert.deepEqual(runLoader(address).scripts, ['https://www.googletagmanager.com/gtm.js?id=GTM-PK3C7KPB'], address);
+  }
+});
+
+test('google tag: consent defaults and a cleaned address come before the container', () => {
+  const { layer } = runLoader('https://jevplay.games/terms?token=secret&utm_source=a%20b&utm_campaign=c#secret', 'https://ref.example/private?q=1');
+  assert.equal(layer.length, 5);
+  const [everywhere, regional, set, page, start] = layer;
+  for (const [entry, storage] of [[everywhere, 'granted'], [regional, 'denied']]) {
+    const { region, ...values } = entry[2];
+    assert.deepEqual([entry[0], entry[1], values], ['consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: storage }]);
+  }
+  assert.equal(everywhere[2].region, undefined);
+  assert.deepEqual([...regional[2].region].sort(), 'AT BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK'.split(' '));
+  assert.deepEqual(page, { page_location: 'https://jevplay.games/terms?utm_source=a+b&utm_campaign=c', page_referrer: 'https://ref.example' });
+  assert.deepEqual(set, ['set', page]);
+  assert.equal(start.event, 'gtm.js');
+  assert.ok(!JSON.stringify(layer).includes('secret'));
+  const referrer = (from) => runLoader('https://jevplay.games/', from).layer[3].page_referrer;
+  assert.equal(referrer(''), '');
+  assert.equal(referrer('https://jevplay.games/privacy?token=secret'), 'https://jevplay.games/privacy');
+});
+
+test('google tag: every page has it before the page scripts, and the policy adds only the Google hosts outside Discord', async () => {
+  await withHub({ env: {} }, async (base) => {
+    for (const page of PAGES) {
+      const plain = await fetch(base + page, { headers: { accept: 'text/html' } });
+      const html = await plain.text();
+      assert.equal(html.match(/<script src="\/site-tags\.js/g)?.length, 1, page);
+      assert.ok(html.indexOf('/site-tags.js') < html.indexOf('type="module"'), page);
+      assert.doesNotMatch(html, /<iframe/, page);
+      assert.equal(plain.headers.get('content-security-policy'), "default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com; img-src 'self' data: https://www.googletagmanager.com https://*.google-analytics.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", page);
+      const framed = await fetch(`${base}${page}?frame_id=abc`, { headers: { accept: 'text/html' } });
+      assert.doesNotMatch(framed.headers.get('content-security-policy'), /google|unsafe/, page);
+    }
+    const privacy = await (await fetch(`${base}/privacy`)).text();
+    assert.match(privacy, /Google Analytics/);
+    assert.doesNotMatch(privacy, /no analytics|sets no cookies/);
+  });
+});
+
+test('google tag: a game, a tag and a finished search are each sent once, without the typed text', async () => {
+  const dataLayer = [];
+  const { byId, type, tag, settle } = await openLauncher({ dataLayer });
+  // Every push has every key; the comparison leaves out the unused ones.
+  const sent = () => dataLayer.splice(0).map((push) => {
+    assert.deepEqual(Object.keys(push), ['event', ...TAG_KEYS]);
+    return JSON.parse(JSON.stringify(push));
+  });
+  settle();
+  assert.deepEqual(sent(), [], 'opening the page sends nothing');
+
+  await tag('strategy').fire('click');
+  await tag('strategy').fire('click');
+  assert.deepEqual(sent(), [{ event: 'select_content', game_name: 'hub', content_type: 'tag', content_id: 'strategy' }]);
+  await tag('All').fire('click');
+  assert.deepEqual(sent(), []);
+
+  await type('type');
+  await type('typecrack');
+  assert.deepEqual(sent(), [], 'still typing');
+  settle();
+  assert.deepEqual(sent(), [{ event: 'search', game_name: 'hub', results_count: 1 }]);
+  await type('typecrack ');
+  settle();
+  assert.deepEqual(sent(), [], 'the same text');
+  await type('zzz');
+  settle();
+  assert.deepEqual(sent(), [{ event: 'search', game_name: 'hub', results_count: 0 }]);
+  await type('zz');
+  await byId['empty-clear'].fire('click');
+  settle();
+  assert.deepEqual(sent(), [], 'cleared before typing settled');
+
+  await byId.grid.children[0].find('play')[0].fire('click');
+  assert.deepEqual(sent(), [{ event: 'select_content', game_name: 'hub', content_type: 'game', content_id: 'tic-tac-typed' }]);
+});
+
+test('google tag: without the loader the launcher works and sends nothing', async () => {
+  const { byId, type, tag, names, settle } = await openLauncher();
+  await tag('strategy').fire('click');
+  await type('box');
+  settle();
+  await byId.grid.children[0].find('play')[0].fire('click');
+  assert.deepEqual(names(), ['Box Score']);
 });

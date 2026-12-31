@@ -20,6 +20,14 @@ function openOutside(url) {
   };
 }
 
+// Events for Google Tag Manager. Without the loader (site-tags.js) there is no dataLayer and nothing is sent. Values stay in
+// the data layer between pushes, so every push sets every key the ten sites share. Never pass typed text.
+const TAG_KEYS = ['game_name', 'opponent', 'difficulty', 'ranked', 'result', 'method', 'content_type', 'content_id', 'export_format', 'results_count'];
+function track(event, params) {
+  const values = { game_name: 'hub', ...params };
+  globalThis.dataLayer?.push({ event, ...Object.fromEntries(TAG_KEYS.map((key) => [key, values[key]])) });
+}
+
 let games = [];
 let activeTag = '';
 // One card per game, built once. Filtering moves these nodes in and out of the grid and a status check edits them in
@@ -43,6 +51,7 @@ function card(game) {
   const play = el('a', { className: 'play', href: game.url, rel: 'noopener' }, 'Play');
   play.dataset.game = game.slug;
   play.setAttribute('aria-label', `Play ${game.name}`);
+  play.addEventListener('click', () => track('select_content', { content_type: 'game', content_id: game.slug }));
   play.addEventListener('click', openOutside(game.url));
   const actions = el('div', { className: 'hub-actions' }, play);
   if (/^\d{17,20}$/.test(game.discordAppId ?? '')) {
@@ -96,6 +105,7 @@ function renderTags() {
     const b = el('button', { type: 'button' }, value || 'All');
     b.dataset.tag = value;
     b.addEventListener('click', () => {
+      if (value && value !== activeTag) track('select_content', { content_type: 'tag', content_id: value });
       pressTag(value);
       render();
     });
@@ -131,7 +141,18 @@ async function loadStatus() {
   for (const [slug, { setStatus }] of cards) setStatus(states.get(slug) ?? 'unknown');
 }
 
-search.addEventListener('input', render);
+// One search event when typing pauses, with the number of matches. The same text is counted once until the field is emptied.
+let searchTimer;
+let countedSearch = '';
+search.addEventListener('input', () => {
+  render();
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    const typed = search.value.trim().toLowerCase();
+    if (typed && typed !== countedSearch && games.length) track('search', { results_count: grid.children.length });
+    countedSearch = typed;
+  }, 1500);
+});
 clear.addEventListener('click', clearFilters);
 github.addEventListener('click', openOutside(github.href));
 document.getElementById('empty-clear').addEventListener('click', clearFilters);

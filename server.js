@@ -23,7 +23,8 @@ const TYPES = {
 const HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
-  'content-security-policy': "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  // The Google hosts are for Tag Manager and Analytics (public/site-tags.js, docs/GOOGLE-ANALYTICS.md). ACTIVITY_CSP leaves them out.
+  'content-security-policy': "default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com; img-src 'self' data: https://www.googletagmanager.com https://*.google-analytics.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 };
 
 // Discord Activity: the hub is opened inside Discord's iframe (the URL carries frame_id). Only the HTML document is made frameable,
