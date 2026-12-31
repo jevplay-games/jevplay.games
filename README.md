@@ -63,7 +63,7 @@ Open `http://localhost:3000`.
 
 The hub and games are an independent jevplay.games project. Noul Who is not affiliated with or endorsed by the owners of Guess Who? Typecrack is not affiliated with or endorsed by the owners of Mastermind. Slide Score is not affiliated with or endorsed by the owners of 2048. Jev, System One, and TypeSafe are their respective owners' names. The pink, ink, and pixel-window styling is a nod to typesafe.ai; this is not an official TypeSafe AI publication.
 
-The shared pink and ink stylesheet is [`public/brand/brand.css`](public/brand/brand.css). It uses self-hosted Inter and VT323 fonts under SIL OFL 1.1; license texts are in [`public/brand/OFL.txt`](public/brand/OFL.txt) and [`public/brand/OFL-VT323.txt`](public/brand/OFL-VT323.txt). The bundled Discord Embedded App SDK is described in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). The hub owns the shared stylesheet: changes are copied byte for byte to the nine games and checked by hash as described in [`deploy/BRAND-RESYNC.md`](deploy/BRAND-RESYNC.md).
+The shared pink and ink stylesheet is [`public/brand/brand.css`](public/brand/brand.css). It uses self-hosted Inter and VT323 fonts under SIL OFL 1.1; license texts are in [`public/brand/OFL.txt`](public/brand/OFL.txt) and [`public/brand/OFL-VT323.txt`](public/brand/OFL-VT323.txt). The bundled Discord Embedded App SDK is described in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). The hub owns the shared stylesheet and [`public/brand/brand.js`](public/brand/brand.js), the shared header and menu: changes are copied byte for byte to the nine games and checked by hash as described in [`deploy/BRAND-RESYNC.md`](deploy/BRAND-RESYNC.md).
 
 ## Notes
 
@@ -87,6 +87,12 @@ flowchart LR
 ```
 
 `games.json` is the source of game names, slugs, taglines, and card art for the launcher and the art scripts. `/api/games` returns the catalog with each game's resolved URL. `/api/status` probes each game's origin server-side and caches results for 60 seconds. Any response below 500 counts as online, including the 403 that a game returns to a request with a foreign `Host`. `/api/activity/config` returns the Discord client ID, and `/healthz` reports hub health.
+
+- Every page names its CSS, JS and icon links by content: `server.js` turns `/hub.css` in the HTML into `/hub.css?v=<hash of the file>` as it serves the page. The host lets browsers keep CSS, JS and icons for 31 days, so a changed file needs a new URL to reach a returning visitor. Keep plain paths in the HTML; there is nothing to bump by hand. A script that loads another script takes its path from a `data-` attribute in the page (see `data-activity-sdk` in `index.html`), so that is versioned too.
+- `public/favicon.ico` (16, 32 and 48px) is drawn from `public/brand/icon.svg` by `node art/render-favicon.cjs`. Its link comes first and says `sizes="32x32"`, so browsers that can show the SVG icon still choose that one.
+- If `/api/games` fails, the page keeps its load error with a retry button and turns search off.
+- A missing page answers 404 with a branded page for browsers and `{"error":"not_found"}` for everything else, including every unknown `/api/` path.
+- `public/site-tags.js` loads Google Tag Manager on `jevplay.games` and `www.jevplay.games`, never inside Discord. [Google Analytics](docs/GOOGLE-ANALYTICS.md) lists what is sent, and how to roll back.
 
 The hub serves its landing page, terms, privacy page, CSS, JavaScript, and assets from `public/`. Its native Node HTTP server accepts GET and HEAD requests; other methods get `405`. Static files receive security headers; HTML opened with a Discord `frame_id` is frameable by Discord origins. The API routes and health route are also GET or HEAD only.
 
@@ -119,7 +125,7 @@ The [GitHub Actions workflow](.github/workflows/deploy.yml) runs `npm test` on p
 | `server.js` | The hub: static files, `/api/games`, `/api/status`, `/api/activity/config`, `/healthz` |
 | `lib/catalog.js` | Loads and validates `games.json`, resolves each game's URL |
 | `games.json` | The nine games: slug, legacy slug, name, tagline, tags, Discord app ID, card art |
-| `public/` | Landing page, terms, privacy, `hub.css`, `hub.js` |
+| `public/` | Landing page, terms, privacy, the 404 page, `hub.css`, `hub.js`, `frame.js` (keeps same-site links working inside Discord), `site-tags.js` |
 | `public/brand/` | Shared `brand.css`, fonts and their licences, icons, card art, hosted social cards |
 | `art/` | Art pipeline (emblems, Discord art, icons); not shipped |
 | `deploy/` | Rename cutover runbook, brand.css re-sync procedure (`BRAND-RESYNC.md`), Train compose for SafeSweep and Typedoku |
@@ -127,7 +133,7 @@ The [GitHub Actions workflow](.github/workflows/deploy.yml) runs `npm test` on p
 
 ### Contributing
 
-Run `npm test` and `npm run build` before opening a pull request. Keep `brand.css` byte-identical across the ten repos: change it here, copy it out, compare hashes. Write the opponent as **Jev** and the brand as **jevplay.games**.
+Run `npm test` and `npm run build` before opening a pull request. Keep `brand.css` and `brand.js` byte-identical across the ten repos: change them here, copy them out, compare hashes. Write the opponent as **Jev** and the brand as **jevplay.games**.
 
 ## License
 
