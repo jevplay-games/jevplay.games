@@ -41,4 +41,6 @@ git archive --format=zip -o rollback-590c949.zip 590c949
 npm run deploy:godaddy -- rollback-590c949.zip
 ```
 
+The script uploads to the preview, then its deployment step publishes that to the live app ([GoDaddy's guide](https://developer.godaddy.com/en/docs/api-users/hosting/workflows/deploy-nodejs-app)). Afterwards, check both `https://jevplay.games/` and `https://www.jevplay.games/`: this version links `/site-tags.js` and its Content-Security-Policy names `www.googletagmanager.com`; `590c949` does neither. If they have not changed, use **Publish Now** in the GoDaddy dashboard.
+
 To stop only the analytics, remove the `site-tags.js` line from the four pages in `public/` and deploy. Update the privacy page in the same change.

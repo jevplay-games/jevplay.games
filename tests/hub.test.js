@@ -777,6 +777,14 @@ test('google tag: a game, a tag and a finished search are each sent once, withou
   await byId['empty-clear'].fire('click');
   settle();
   assert.deepEqual(sent(), [], 'cleared before typing settled');
+  for (const empty of [() => byId.clear.fire('click'), () => byId['empty-clear'].fire('click'), () => type('')]) {
+    for (let i = 0; i < 2; i++) {
+      await type('box');
+      settle();
+      assert.deepEqual(sent(), [{ event: 'search', game_name: 'hub', results_count: 1 }], 'counted again once the field was emptied');
+      await empty();
+    }
+  }
 
   await byId.grid.children[0].find('play')[0].fire('click');
   assert.deepEqual(sent(), [{ event: 'select_content', game_name: 'hub', content_type: 'game', content_id: 'tic-tac-typed' }]);

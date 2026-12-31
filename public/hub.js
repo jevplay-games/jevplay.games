@@ -117,6 +117,8 @@ function renderTags() {
 // The button that clears hides itself, so focus moves to "All", now the pressed filter.
 function clearFilters() {
   search.value = '';
+  clearTimeout(searchTimer);
+  countedSearch = '';
   pressTag('');
   render();
   tagsEl.children[0]?.focus();
@@ -147,6 +149,7 @@ let countedSearch = '';
 search.addEventListener('input', () => {
   render();
   clearTimeout(searchTimer);
+  if (!search.value.trim()) countedSearch = '';
   searchTimer = setTimeout(() => {
     const typed = search.value.trim().toLowerCase();
     if (typed && typed !== countedSearch && games.length) track('search', { results_count: grid.children.length });
